@@ -140,8 +140,9 @@ const OrdenesNoEmitidas = () => {
               Clientes (id_cliente, nombreCliente, RUT, razonSocial),
               Productos!id_Producto (id, NombreDelProducto)
             ),
-            Contratos (id, NombreContrato, num_contrato, IdProveedor,
-              Proveedores (id_proveedor, nombreProveedor, rutProveedor, razonSocial)
+            Contratos (id, NombreContrato, num_contrato, IdProveedor, IdMedios,
+              Proveedores (id_proveedor, nombreProveedor, rutProveedor, razonSocial),
+              Medios (id, NombredelMedio)
             ),
             Soportes (id_soporte, nombreIdentficiador, id_medios,
               Medios!left (id, NombredelMedio)
@@ -230,8 +231,9 @@ const OrdenesNoEmitidas = () => {
                 Clientes (id_cliente, nombreCliente, RUT, razonSocial),
                 Productos!id_Producto (id, NombreDelProducto)
               ),
-              Contratos (id, NombreContrato, num_contrato, IdProveedor,
-                Proveedores (id_proveedor, nombreProveedor, rutProveedor, razonSocial)
+              Contratos (id, NombreContrato, num_contrato, IdProveedor, IdMedios,
+                Proveedores (id_proveedor, nombreProveedor, rutProveedor, razonSocial),
+                Medios (id, NombredelMedio)
               ),
               Soportes (id_soporte, nombreIdentficiador, id_medios,
                 Medios!left (id, NombredelMedio)
@@ -398,7 +400,7 @@ const OrdenesNoEmitidas = () => {
         'N° de Ctto.': orden.Contratos?.NombreContrato || '',
         'N° de Orden': orden.numero_correlativo || '',
         'Versión': orden.copia || '',
-        'Medio': orden.Soportes?.Medios?.NombredelMedio || orden.Soportes?.id_medios || '',
+        'Medio': orden.Contratos?.Medios?.NombredelMedio || orden.Soportes?.Medios?.NombredelMedio || '',
         'Proveedor': orden.Contratos?.Proveedores?.nombreProveedor || '',
         'RUT Proveedor': orden.Contratos?.Proveedores?.rutProveedor || '',
         'Soporte': orden.Soportes?.nombreIdentficiador || '',
