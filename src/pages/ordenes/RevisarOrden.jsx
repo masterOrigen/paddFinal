@@ -65,6 +65,29 @@ const FieldLabel = ({ icon: Icon, label }) => (
     </Box>
 );
 
+const getEditorFromLocalStorage = () => {
+    try {
+        const user = JSON.parse(localStorage.getItem('user'));
+        if (!user) return null;
+        return {
+            nombre: user.Nombre || user.nombre || '',
+            email: user.Email || user.email || ''
+        };
+    } catch (error) {
+        return null;
+    }
+};
+
+const withEditor = (usuarioRegistro, editor) => {
+    const base = usuarioRegistro && typeof usuarioRegistro === 'object' ? usuarioRegistro : {};
+    if (!editor) return base;
+    return {
+        ...base,
+        modificado_por: editor,
+        fecha_modificacion: new Date().toISOString()
+    };
+};
+
 const RevisarOrden = () => {
     const navigate = useNavigate();
     const [openClienteModal, setOpenClienteModal] = useState(true);
@@ -226,19 +249,15 @@ const RevisarOrden = () => {
     try {
     setLoading(true);
     // Obtener el usuario actual para registrar quién realiza la anulación
-    const { data: { user: currentUser } } = await supabase.auth.getUser();
-    const usuarioCancelador = currentUser ? {
-      nombre: currentUser.user_metadata?.name || currentUser.email || 'Usuario',
-      email: currentUser.email || '',
-      id: currentUser.id
-    } : selectedOrder?.usuario_registro;
+    const editor = getEditorFromLocalStorage();
+    const usuarioActualizado = withEditor(selectedOrder?.usuario_registro, editor);
 
-    // 1) Actualizar la orden principal: estado anulada y usuario que anula
+    // 1) Actualizar la orden principal: estado anulada y quién la anuló
     const { error: ordenError } = await supabase
       .from('OrdenesDePublicidad')
       .update({ 
         estado: 'anulada',
-        usuario_registro: usuarioCancelador,
+        usuario_registro: usuarioActualizado,
         ...(selectedOrder?.created_at ? {} : { created_at: new Date().toISOString(), fechaCreacion: new Date().toISOString() })
       })
       .eq('id_ordenes_de_comprar', selectedOrder.id_ordenes_de_comprar);
@@ -261,7 +280,7 @@ const RevisarOrden = () => {
     setSelectedOrder(prev => ({
       ...prev,
       estado: 'anulada',
-      usuario_registro: usuarioCancelador
+      usuario_registro: usuarioActualizado
     }));
 
     Swal.fire(
@@ -579,12 +598,17 @@ const handleSaveModifiedAlternative = (modifiedAlternative) => {
   const handleSaveAndReplaceOrder = async () => {
     try {
         setLoading(true);
+
+        // Obtener el usuario actual para registrar quién modifica la orden
+        const editor = getEditorFromLocalStorage();
+        const usuarioModificado = withEditor(selectedOrder.usuario_registro, editor);
         
         // 1. Marcar la orden original como anulada y remplazada
         const { error: cancelError } = await supabase
             .from('OrdenesDePublicidad')
             .update({ 
-                estado: 'anulada y remplazada'
+                estado: 'anulada y remplazada',
+                usuario_registro: usuarioModificado
             })
             .eq('id_ordenes_de_comprar', selectedOrder.id_ordenes_de_comprar);
         
@@ -615,7 +639,7 @@ const handleSaveModifiedAlternative = (modifiedAlternative) => {
               id_campania: selectedOrder.id_campania,
               id_contrato: selectedOrder.id_contrato,
               id_soporte: selectedOrder.id_soporte,
-              usuario_registro: selectedOrder.usuario_registro,
+              usuario_registro: usuarioModificado,
               estado: 'activa',
               // Corregir la lógica para el campo copia
               copia: selectedOrder.copia === null || selectedOrder.copia === undefined ? 2 : (selectedOrder.copia + 1),
@@ -837,7 +861,7 @@ const handleSaveModifiedAlternative = (modifiedAlternative) => {
             const orderForPdf = {
                 ...newOrder[0],
                 plan: selectedOrder.plan,
-                usuario_registro: selectedOrder.usuario_registro
+                usuario_registro: usuarioModificado
             };
             
             await generateOrderPDF(
@@ -1555,6 +1579,7 @@ const handleSaveModifiedAlternative = (modifiedAlternative) => {
 											<TableCell>Plan</TableCell>
 											<TableCell>Proveedor</TableCell>
 											<TableCell>Fecha</TableCell>
+											<TableCell>Usuario</TableCell>
 											<TableCell>Estado</TableCell>
 										</TableRow>
 									</TableHead>
@@ -1579,6 +1604,14 @@ const handleSaveModifiedAlternative = (modifiedAlternative) => {
 												<TableCell>{order.plan?.nombre_plan || 'Sin plan'}</TableCell>
 												<TableCell>{order.Contratos?.Proveedores?.nombreProveedor || 'Sin proveedor'}</TableCell>
                                                 <TableCell>{formatDate(order.created_at)}</TableCell>
+												<TableCell>
+													<Box sx={{ display: 'flex', flexDirection: 'column', fontSize: '12px' }}>
+														<span>Crea: {order.usuario_registro?.nombre || 'N/A'}</span>
+														{order.usuario_registro?.modificado_por?.nombre && (
+															<span>Modifica: {order.usuario_registro.modificado_por.nombre}</span>
+														)}
+													</Box>
+												</TableCell>
 												<TableCell>
 													<Box
 														component="span"
