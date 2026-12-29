@@ -625,14 +625,18 @@ const normalizeFilters = (filters) => {
   };
 };
 
-const getStorageKey = () => {
+const getCurrentUser = () => {
   try {
     const raw = localStorage.getItem('user');
-    const user = raw ? JSON.parse(raw) : null;
-    return `${STORAGE_PREFIX}${user?.id_usuario ?? 'anonimo'}`;
+    return raw ? JSON.parse(raw) : null;
   } catch {
-    return `${STORAGE_PREFIX}anonimo`;
+    return null;
   }
+};
+
+const getStorageKey = () => {
+  const user = getCurrentUser();
+  return `${STORAGE_PREFIX}${user?.id_usuario ?? 'anonimo'}`;
 };
 
 const normalizeDashboard = (dashboard) => {
@@ -679,27 +683,39 @@ const withNewDefaultWidgets = (dashboard) => {
   };
 };
 
-const loadStore = () => {
+const rowToDashboard = (row) => ({
+  id: row.id,
+  nombre: row.nombre || 'Mi reporte',
+  widgets: Array.isArray(row.widgets) ? row.widgets : [],
+  filters: normalizeFilters(row.filtros),
+  createdAt: row.created_at || nowIso(),
+  updatedAt: row.updated_at || nowIso()
+});
+
+const dashboardToRow = (dashboard, idUsuario, orden = 0) => ({
+  id: dashboard.id || makeId(),
+  id_usuario: idUsuario,
+  nombre: String(dashboard.nombre || 'Mi reporte').slice(0, 80),
+  widgets: Array.isArray(dashboard.widgets) ? dashboard.widgets : [],
+  filtros: normalizeFilters(dashboard.filters),
+  orden,
+  created_at: dashboard.createdAt || nowIso(),
+  updated_at: dashboard.updatedAt || nowIso()
+});
+
+const readLocalState = () => {
   try {
     const raw = localStorage.getItem(getStorageKey());
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      const dashboards = Array.isArray(parsed?.dashboards)
-        ? parsed.dashboards.map(normalizeDashboard).filter(Boolean)
-        : [];
-      if (dashboards.length > 0) {
-        const activeId = dashboards.some((dash) => dash.id === parsed.activeId)
-          ? parsed.activeId
-          : dashboards[0].id;
-        return { dashboards: dashboards.map(withNewDefaultWidgets), activeId };
-      }
+    if (!raw) return { legacy: null, activeId: '' };
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed?.dashboards)) {
+      return { legacy: parsed, activeId: parsed.activeId || '' };
     }
+    return { legacy: null, activeId: parsed?.activeId || '' };
   } catch (error) {
-    console.warn('No se pudo leer el reporte guardado:', error);
+    console.warn('No se pudo leer el estado local del reporte personalizado:', error);
+    return { legacy: null, activeId: '' };
   }
-
-  const dashboard = createDashboard('Mi primer reporte');
-  return { dashboards: [dashboard], activeId: dashboard.id };
 };
 
 const groupSum = (items, labelGetter, valueGetter) => {
@@ -2171,7 +2187,8 @@ const WidgetCard = ({
 };
 
 const ReportePersonalizado = () => {
-  const [store, setStore] = useState(loadStore);
+  const [store, setStore] = useState({ dashboards: [], activeId: '' });
+  const [loadingReports, setLoadingReports] = useState(true);
   const [dataset, setDataset] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -2206,6 +2223,104 @@ const ReportePersonalizado = () => {
   const optionsLoadingRef = useRef({});
   const optionsRequestRef = useRef({});
   const dataRequestRef = useRef(0);
+  const reportsReadyRef = useRef(false);
+  const lastSavedRef = useRef('');
+  const currentUserId = getCurrentUser()?.id_usuario ?? null;
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const initializeReports = async () => {
+      const user = getCurrentUser();
+      if (!user?.id_usuario) {
+        if (!cancelled) {
+          setStore({ dashboards: [], activeId: '' });
+          reportsReadyRef.current = true;
+        }
+        return;
+      }
+
+      const { legacy, activeId: storedActiveId } = readLocalState();
+
+      try {
+        const { data, error: fetchError } = await supabase
+          .from('reportes_personalizados')
+          .select('id, nombre, widgets, filtros, created_at, updated_at')
+          .eq('id_usuario', user.id_usuario)
+          .order('orden', { ascending: true });
+
+        if (fetchError) throw fetchError;
+
+        let dashboards = (data || [])
+          .map((row) => normalizeDashboard(rowToDashboard(row)))
+          .filter(Boolean)
+          .map(withNewDefaultWidgets);
+
+        if (!dashboards.length && legacy?.dashboards?.length) {
+          const legacyDashboards = legacy.dashboards
+            .map(normalizeDashboard)
+            .filter(Boolean)
+            .map(withNewDefaultWidgets);
+
+          if (legacyDashboards.length) {
+            const rows = legacyDashboards.map((dashboard, index) => (
+              dashboardToRow(dashboard, user.id_usuario, index)
+            ));
+            const { error: migrateError } = await supabase
+              .from('reportes_personalizados')
+              .insert(rows);
+            if (migrateError) throw migrateError;
+            dashboards = legacyDashboards;
+          }
+        }
+
+        if (!dashboards.length) {
+          const dashboard = createDashboard('Mi primer reporte');
+          const { error: createError } = await supabase
+            .from('reportes_personalizados')
+            .insert(dashboardToRow(dashboard, user.id_usuario, 0));
+          if (createError) throw createError;
+          dashboards = [dashboard];
+        }
+
+        if (cancelled) return;
+
+        const activeId = dashboards.some((dashboard) => dashboard.id === storedActiveId)
+          ? storedActiveId
+          : dashboards[0].id;
+        const active = dashboards.find((dashboard) => dashboard.id === activeId);
+        lastSavedRef.current = active
+          ? JSON.stringify({
+            id: active.id,
+            nombre: active.nombre,
+            widgets: active.widgets || [],
+            filtros: normalizeFilters(active.filters)
+          })
+          : '';
+        reportsReadyRef.current = true;
+        setStore({ dashboards, activeId });
+      } catch (err) {
+        if (cancelled) return;
+        console.error('No se pudieron cargar los reportes personalizados:', err);
+        const fallbackDashboards = legacy?.dashboards?.length
+          ? legacy.dashboards.map(normalizeDashboard).filter(Boolean).map(withNewDefaultWidgets)
+          : [createDashboard('Mi primer reporte')];
+        const activeId = fallbackDashboards.some((dashboard) => dashboard.id === storedActiveId)
+          ? storedActiveId
+          : fallbackDashboards[0].id;
+        reportsReadyRef.current = false;
+        setStore({ dashboards: fallbackDashboards, activeId });
+        setSnack('No se pudieron cargar los reportes desde Supabase. Se muestra la copia local.');
+      } finally {
+        if (!cancelled) setLoadingReports(false);
+      }
+    };
+
+    initializeReports();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const activeDashboard = useMemo(
     () => store.dashboards.find((dashboard) => dashboard.id === store.activeId) || store.dashboards[0] || null,
@@ -2415,12 +2530,48 @@ const ReportePersonalizado = () => {
   }, [filterSignature, activeFilters, ensureOptions]);
 
   useEffect(() => {
+    if (loadingReports || !reportsReadyRef.current) return;
     try {
-      localStorage.setItem(getStorageKey(), JSON.stringify(store));
+      localStorage.setItem(getStorageKey(), JSON.stringify({ activeId: store.activeId }));
     } catch (err) {
-      console.warn('No se pudo guardar el reporte personalizado:', err);
+      console.warn('No se pudo guardar el reporte activo:', err);
     }
-  }, [store]);
+  }, [store.activeId, loadingReports]);
+
+  useEffect(() => {
+    if (!reportsReadyRef.current || loadingReports || !currentUserId || !activeDashboard) return undefined;
+
+    const payload = {
+      nombre: activeDashboard.nombre || 'Mi reporte',
+      widgets: activeDashboard.widgets || [],
+      filtros: normalizeFilters(activeDashboard.filters),
+      updated_at: nowIso()
+    };
+    const signature = JSON.stringify({
+      id: activeDashboard.id,
+      nombre: payload.nombre,
+      widgets: payload.widgets,
+      filtros: payload.filtros
+    });
+    if (lastSavedRef.current === signature) return undefined;
+
+    const timeout = setTimeout(async () => {
+      const { error: saveError } = await supabase
+        .from('reportes_personalizados')
+        .update(payload)
+        .eq('id', activeDashboard.id)
+        .eq('id_usuario', currentUserId);
+
+      if (saveError) {
+        console.error('No se pudo guardar el reporte personalizado:', saveError);
+        setSnack('No se pudo guardar el reporte personalizado.');
+        return;
+      }
+      lastSavedRef.current = signature;
+    }, 600);
+
+    return () => clearTimeout(timeout);
+  }, [activeDashboard, currentUserId, loadingReports]);
 
   const updateActiveDashboard = useCallback((updater) => {
     setStore((prev) => ({
@@ -2456,20 +2607,60 @@ const ReportePersonalizado = () => {
     setNameDialog({ mode: 'rename', nombre: activeDashboard.nombre });
   };
 
-  const handleSubmitDashboardName = () => {
+  const handleSubmitDashboardName = async () => {
     if (!nameDialog) return;
     const nombre = String(nameDialog.nombre || '').trim();
     if (!nombre) return;
 
+    const user = getCurrentUser();
+    if (!user?.id_usuario) {
+      setSnack('No se pudo identificar al usuario para guardar el reporte.');
+      return;
+    }
+
     if (nameDialog.mode === 'new') {
       const dashboard = createDashboard(nombre);
+      const { error: createError } = await supabase
+        .from('reportes_personalizados')
+        .insert(dashboardToRow(dashboard, user.id_usuario, store.dashboards.length));
+
+      if (createError) {
+        console.error('No se pudo crear el reporte personalizado:', createError);
+        setSnack('No se pudo crear el reporte personalizado.');
+        return;
+      }
+
+      lastSavedRef.current = JSON.stringify({
+        id: dashboard.id,
+        nombre: dashboard.nombre,
+        widgets: dashboard.widgets,
+        filtros: normalizeFilters(dashboard.filters)
+      });
       setStore((prev) => ({
         dashboards: [...prev.dashboards, dashboard],
         activeId: dashboard.id
       }));
       setEditing(true);
       setSnack('Reporte creado');
-    } else {
+    } else if (activeDashboard) {
+      const { error: renameError } = await supabase
+        .from('reportes_personalizados')
+        .update({ nombre, updated_at: nowIso() })
+        .eq('id', activeDashboard.id)
+        .eq('id_usuario', user.id_usuario);
+
+      if (renameError) {
+        console.error('No se pudo renombrar el reporte personalizado:', renameError);
+        setSnack('No se pudo renombrar el reporte personalizado.');
+        return;
+      }
+
+      lastSavedRef.current = JSON.stringify({
+        id: activeDashboard.id,
+        nombre,
+        widgets: activeDashboard.widgets || [],
+        filtros: normalizeFilters(activeDashboard.filters)
+      });
       updateActiveDashboard((dashboard) => ({ ...dashboard, nombre }));
       setSnack('Nombre actualizado');
     }
@@ -2477,8 +2668,15 @@ const ReportePersonalizado = () => {
     setNameDialog(null);
   };
 
-  const handleDuplicateDashboard = () => {
+  const handleDuplicateDashboard = async () => {
     if (!activeDashboard) return;
+
+    const user = getCurrentUser();
+    if (!user?.id_usuario) {
+      setSnack('No se pudo identificar al usuario para guardar el reporte.');
+      return;
+    }
+
     const copy = {
       ...activeDashboard,
       id: makeId(),
@@ -2488,6 +2686,23 @@ const ReportePersonalizado = () => {
       createdAt: nowIso(),
       updatedAt: nowIso()
     };
+
+    const { error: duplicateError } = await supabase
+      .from('reportes_personalizados')
+      .insert(dashboardToRow(copy, user.id_usuario, store.dashboards.length));
+
+    if (duplicateError) {
+      console.error('No se pudo duplicar el reporte personalizado:', duplicateError);
+      setSnack('No se pudo duplicar el reporte personalizado.');
+      return;
+    }
+
+    lastSavedRef.current = JSON.stringify({
+      id: copy.id,
+      nombre: copy.nombre,
+      widgets: copy.widgets || [],
+      filtros: copy.filters
+    });
     setStore((prev) => ({
       dashboards: [...prev.dashboards, copy],
       activeId: copy.id
@@ -2508,6 +2723,12 @@ const ReportePersonalizado = () => {
       return;
     }
 
+    const user = getCurrentUser();
+    if (!user?.id_usuario) {
+      setSnack('No se pudo identificar al usuario para eliminar el reporte.');
+      return;
+    }
+
     const result = await Swal.fire({
       icon: 'warning',
       title: '¿Eliminar reporte?',
@@ -2520,6 +2741,18 @@ const ReportePersonalizado = () => {
     });
 
     if (!result.isConfirmed) return;
+
+    const { error: deleteError } = await supabase
+      .from('reportes_personalizados')
+      .delete()
+      .eq('id', activeDashboard.id)
+      .eq('id_usuario', user.id_usuario);
+
+    if (deleteError) {
+      console.error('No se pudo eliminar el reporte personalizado:', deleteError);
+      setSnack('No se pudo eliminar el reporte personalizado.');
+      return;
+    }
 
     setStore((prev) => {
       const dashboards = prev.dashboards.filter((dashboard) => dashboard.id !== prev.activeId);
@@ -3070,7 +3303,7 @@ const ReportePersonalizado = () => {
               ? 'Arrastra las tarjetas para ordenarlas. Usa los botones de cada widget para editar, duplicar, redimensionar o eliminar.'
               : 'Activa "Modo edición" para reorganizar y ajustar tus widgets.'}
           </span>
-          <span style={{ marginLeft: 'auto' }}>Guardado automático en este navegador</span>
+          <span style={{ marginLeft: 'auto' }}>Guardado automático por usuario en Supabase</span>
         </div>
       </Paper>
 
@@ -3341,7 +3574,17 @@ const ReportePersonalizado = () => {
         </Alert>
       )}
 
-      {filterCount === 0 && !dataset ? (
+      {loadingReports ? (
+        <div className="rp-loading">
+          <CircularProgress size={28} />
+          <div>
+            <Typography variant="subtitle1">Cargando tus reportes personalizados…</Typography>
+            <Typography variant="body2" color="text.secondary">
+              Obteniendo la configuración guardada para tu usuario en Supabase.
+            </Typography>
+          </div>
+        </div>
+      ) : filterCount === 0 && !dataset ? (
         <div className="rp-empty">
           <FilterAltIcon sx={{ fontSize: 48, color: '#9ca3af' }} />
           <Typography variant="h6" sx={{ mt: 1 }}>Selecciona filtros para generar tu reporte</Typography>
@@ -3559,7 +3802,7 @@ const ReportePersonalizado = () => {
             }}
           />
           <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1.5 }}>
-            Cada reporte guarda sus propios widgets y se almacena automáticamente para tu usuario en este navegador.
+            Cada reporte guarda sus propios widgets y se almacena automáticamente para tu usuario en la base de datos.
           </Typography>
         </DialogContent>
         <DialogActions>
