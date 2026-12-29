@@ -36,6 +36,7 @@ import DetallePorAlternativa from './pages/reportes/DetallePorAlternativa';
 import InformeInversionClienteBruto from './pages/reportes/InformeInversionClienteBruto';
 import ReporteClienteDiario from './pages/reportes/ReporteClienteDiario';
 import OrdenesNoEmitidas from './pages/reportes/OrdenesNoEmitidas';
+import ReportePersonalizado from './pages/reportes/ReportePersonalizado';
 import Header from './components/layout/Header';
 import Sidebar from './components/layout/Sidebar';
 import RecuperarPassword from './pages/auth/RecuperarPassword';
@@ -101,6 +102,7 @@ function App() {
                   <Route path="/reportes/informeinversionclientebruto" element={<InformeInversionClienteBruto />} />
                   <Route path="/reportes/reporteclientediario" element={<ReporteClienteDiario />} />
                   <Route path="/reportes/ordenesnoemitidas" element={<OrdenesNoEmitidas />} />
+                  <Route path="/reportes/reportepersonalizado" element={<ReportePersonalizado />} />
                   <Route path="/usuarios" element={<ListadoUsuarios />} />
                   <Route path="/perfil" element={<MiPerfil />} />
                   <Route path="/" element={<Navigate to="/dashboard" replace />} />
