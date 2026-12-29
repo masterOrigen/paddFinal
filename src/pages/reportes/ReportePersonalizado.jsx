@@ -3540,13 +3540,16 @@ const ReportePersonalizado = () => {
         <DialogTitle>
           {nameDialog?.mode === 'new' ? 'Nuevo reporte' : 'Renombrar reporte'}
         </DialogTitle>
-        <DialogContent>
+        <DialogContent sx={{ pt: 1.5 }}>
+          <Typography variant="body2" sx={{ fontWeight: 600, mb: 1, color: 'text.primary' }}>
+            Nombre del reporte
+          </Typography>
           <TextField
             autoFocus
             fullWidth
-            margin="dense"
-            label="Nombre del reporte"
+            placeholder="Ingresa el nombre del reporte"
             value={nameDialog?.nombre || ''}
+            inputProps={{ 'aria-label': 'Nombre del reporte' }}
             onChange={(event) => setNameDialog((prev) => ({ ...prev, nombre: event.target.value }))}
             onKeyDown={(event) => {
               if (event.key === 'Enter') {
@@ -3555,7 +3558,7 @@ const ReportePersonalizado = () => {
               }
             }}
           />
-          <Typography variant="caption" color="text.secondary">
+          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1.5 }}>
             Cada reporte guarda sus propios widgets y se almacena automáticamente para tu usuario en este navegador.
           </Typography>
         </DialogContent>
