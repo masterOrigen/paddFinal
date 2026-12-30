@@ -607,8 +607,8 @@ const OrderDocument = ({ order, alternatives, cliente, campana, plan }) => {
             {order?.usuario_registro?.email || order?.usuario?.email || 'Sin email'}
         </Text>
         {order?.usuario_registro?.modificado_por?.nombre && (
-        <Text style={{ fontSize: 8, color: '#666' }}>
-            {`MODIFICADO POR: ${String(order.usuario_registro.modificado_por.nombre || '').toUpperCase()}${order.usuario_registro.modificado_por.email ? ` - ${order.usuario_registro.modificado_por.email}` : ''}`}
+        <Text style={{ fontSize: 9, color: 'red' }}>
+            {`Modificado por: ${order.usuario_registro.modificado_por.nombre || ''}${order.usuario_registro.modificado_por.email ? ` - ${order.usuario_registro.modificado_por.email}` : ''}`}
         </Text>
         )}
         <Text style={{ fontSize: 8, color: '#666', marginTop: 5, alignItems: 'center', textAlign: 'center' }}>
@@ -673,8 +673,8 @@ const OrderDocument = ({ order, alternatives, cliente, campana, plan }) => {
         {order?.usuario_registro?.email || order?.usuario?.email || 'Sin email'}
     </Text>
     {order?.usuario_registro?.modificado_por?.nombre && (
-    <Text style={{ fontSize: 8, color: '#666' }}>
-        {`MODIFICADO POR: ${String(order.usuario_registro.modificado_por.nombre || '').toUpperCase()}${order.usuario_registro.modificado_por.email ? ` - ${order.usuario_registro.modificado_por.email}` : ''}`}
+    <Text style={{ fontSize: 9, color: 'red' }}>
+        {`Modificado por: ${order.usuario_registro.modificado_por.nombre || ''}${order.usuario_registro.modificado_por.email ? ` - ${order.usuario_registro.modificado_por.email}` : ''}`}
     </Text>
     )}
     <Text style={{ fontSize: 8, color: '#666', marginTop: 5, alignItems: 'center', textAlign: 'center' }}>
