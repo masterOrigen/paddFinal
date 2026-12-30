@@ -655,6 +655,7 @@ const ReporteClienteDiario = () => {
                     'Calidad': alternativa?.Temas?.Calidad?.NombreCalidad || '',
                     'Cod.Usu.': orden.usuario_registro?.id_usuario || '',
                     'Nombre Usuario': orden.usuario_registro?.nombre || '',
+                    'Usuario Modifica': orden.usuario_registro?.modificado_por?.nombre || '',
                     'Grupo Usuario': orden.usuario_registro?.grupo || ''
                   });
                 });
@@ -928,6 +929,7 @@ const ReporteClienteDiario = () => {
                     <TableCell sx={{ minWidth: 100 }} align="right">Tarifa Neta</TableCell>
                     <TableCell sx={{ minWidth: 80 }}>Estado</TableCell>
                     <TableCell sx={{ minWidth: 100 }}>Usuario Crea</TableCell>
+                    <TableCell sx={{ minWidth: 100 }}>Usuario Modifica</TableCell>
                   </TableRow>
                 </TableHead>
                 <TableBody>
@@ -979,6 +981,9 @@ const ReporteClienteDiario = () => {
                         </TableCell>
                         <TableCell>
                           {orden.usuario_registro?.nombre || 'N/A'}
+                        </TableCell>
+                        <TableCell>
+                          {orden.usuario_registro?.modificado_por?.nombre || 'N/A'}
                         </TableCell>
                       </TableRow>
                     );

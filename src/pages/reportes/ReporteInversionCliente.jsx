@@ -390,8 +390,9 @@ const ReporteInversionCliente = () => {
           'N° Fact.Age.': '',
           'Fecha Fact.Age.': '',
           'Tipo Ctto.': orden.Contratos?.TipoGeneracionDeOrden?.NombreTipoOrden || (esNeto ? 'Neto' : 'Bruto'),
-          'Usuario Grupo': orden.OrdenesUsuarios?.[0]?.Usuarios?.Grupos?.nombre_grupo || orden.usuario_registro?.grupo || '',
-          'Usuario': orden.usuario_registro?.nombre || ''
+          'Usuario': orden.usuario_registro?.nombre || '',
+          'Usuario Modifica': orden.usuario_registro?.modificado_por?.nombre || '',
+          'Usuario Grupo': orden.OrdenesUsuarios?.[0]?.Usuarios?.Grupos?.nombre_grupo || orden.usuario_registro?.grupo || ''
         };
       });
 
@@ -587,8 +588,9 @@ const ReporteInversionCliente = () => {
                     <TableCell sx={{ minWidth: 80 }}>Fecha Fact.Age.</TableCell>
                     <TableCell sx={{ minWidth: 100 }}>Monto Neto Fact.</TableCell>
                     <TableCell sx={{ minWidth: 80 }}>Tipo Ctto.</TableCell>
-                    <TableCell sx={{ minWidth: 100 }}>Usuario Grupo</TableCell>
                     <TableCell sx={{ minWidth: 100 }}>Usuario</TableCell>
+                    <TableCell sx={{ minWidth: 100 }}>Usuario Modifica</TableCell>
+                    <TableCell sx={{ minWidth: 100 }}>Usuario Grupo</TableCell>
                     <TableCell sx={{ minWidth: 80 }}>Estado</TableCell>
                   </TableRow>
                 </TableHead>
@@ -634,8 +636,9 @@ const ReporteInversionCliente = () => {
                           : '$0'}
                       </TableCell>
                       <TableCell>{orden.Contratos?.NombreContrato || 'N/A'}</TableCell>
-                      <TableCell>{orden.OrdenesUsuarios?.[0]?.Usuarios?.Grupos?.nombre_grupo || orden.usuario_registro?.grupo || 'N/A'}</TableCell>
                       <TableCell>{orden.usuario_registro?.nombre || 'N/A'}</TableCell>
+                      <TableCell>{orden.usuario_registro?.modificado_por?.nombre || 'N/A'}</TableCell>
+                      <TableCell>{orden.OrdenesUsuarios?.[0]?.Usuarios?.Grupos?.nombre_grupo || orden.usuario_registro?.grupo || 'N/A'}</TableCell>
                       <TableCell>
                         <Chip
                           label={orden.estado || 'ACTIVA'}
