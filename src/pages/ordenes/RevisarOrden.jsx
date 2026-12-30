@@ -69,9 +69,12 @@ const getEditorFromLocalStorage = () => {
     try {
         const user = JSON.parse(localStorage.getItem('user'));
         if (!user) return null;
+        const grupoRel = Array.isArray(user?.Grupos) ? user.Grupos[0] : user?.Grupos;
         return {
             nombre: user.Nombre || user.nombre || '',
-            email: user.Email || user.email || ''
+            email: user.Email || user.email || '',
+            id_usuario: user.id_usuario || null,
+            grupo: grupoRel?.nombre_grupo || user.grupo || ''
         };
     } catch (error) {
         return null;
@@ -602,6 +605,15 @@ const handleSaveModifiedAlternative = (modifiedAlternative) => {
         // Obtener el usuario actual para registrar quién modifica la orden
         const editor = getEditorFromLocalStorage();
         const usuarioModificado = withEditor(selectedOrder.usuario_registro, editor);
+        // El creador de la nueva versión es quien realiza el reemplazo
+        const usuarioCreadorVersion = editor
+            ? {
+                nombre: editor.nombre,
+                email: editor.email,
+                id_usuario: editor.id_usuario,
+                grupo: editor.grupo
+            }
+            : selectedOrder.usuario_registro;
         
         // 1. Marcar la orden original como anulada y remplazada
         const { error: cancelError } = await supabase
@@ -639,7 +651,7 @@ const handleSaveModifiedAlternative = (modifiedAlternative) => {
               id_campania: selectedOrder.id_campania,
               id_contrato: selectedOrder.id_contrato,
               id_soporte: selectedOrder.id_soporte,
-              usuario_registro: usuarioModificado,
+              usuario_registro: usuarioCreadorVersion,
               estado: 'activa',
               // Corregir la lógica para el campo copia
               copia: selectedOrder.copia === null || selectedOrder.copia === undefined ? 2 : (selectedOrder.copia + 1),
@@ -861,7 +873,7 @@ const handleSaveModifiedAlternative = (modifiedAlternative) => {
             const orderForPdf = {
                 ...newOrder[0],
                 plan: selectedOrder.plan,
-                usuario_registro: usuarioModificado
+                usuario_registro: usuarioCreadorVersion
             };
             
             await generateOrderPDF(
@@ -1605,12 +1617,7 @@ const handleSaveModifiedAlternative = (modifiedAlternative) => {
 												<TableCell>{order.Contratos?.Proveedores?.nombreProveedor || 'Sin proveedor'}</TableCell>
                                                 <TableCell>{formatDate(order.created_at)}</TableCell>
 												<TableCell>
-													<Box sx={{ display: 'flex', flexDirection: 'column', fontSize: '12px' }}>
-														<span>Crea: {order.usuario_registro?.nombre || 'N/A'}</span>
-														{order.usuario_registro?.modificado_por?.nombre && (
-															<span>Modifica: {order.usuario_registro.modificado_por.nombre}</span>
-														)}
-													</Box>
+													{order.usuario_registro?.nombre || 'N/A'}
 												</TableCell>
 												<TableCell>
 													<Box

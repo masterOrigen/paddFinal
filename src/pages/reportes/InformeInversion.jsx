@@ -247,9 +247,9 @@ const InformeInversion = () => {
       'Cod. Univ. Aviso': 'NA',
       'Cod. Univ. Prog.': orden.Programas?.codigo_programa || 'NA',
       'Calidad': 'NA',
-      'Cod.Usu.': 'NA',
-      'Nombre Usuario': 'NA',
-      'Grupo Usuario': orden.OrdenesUsuarios?.[0]?.Usuarios?.Grupos?.nombre_grupo || 'NA'
+      'Cod.Usu.': orden.usuario_registro?.id_usuario || '',
+      'Nombre Usuario': orden.usuario_registro?.nombre || '',
+      'Grupo Usuario': orden.usuario_registro?.grupo || orden.OrdenesUsuarios?.[0]?.Usuarios?.Grupos?.nombre_grupo || ''
     }));
 
     const ws = XLSX.utils.json_to_sheet(dataToExport);
@@ -487,9 +487,9 @@ const InformeInversion = () => {
                       <TableCell>NA</TableCell>
                       <TableCell>{orden.Programas?.codigo_programa || 'NA'}</TableCell>
                       <TableCell>NA</TableCell>
+                      <TableCell>{typeof orden.usuario_registro === 'object' ? orden.usuario_registro.id_usuario || 'NA' : 'NA'}</TableCell>
                       <TableCell>{typeof orden.usuario_registro === 'object' ? orden.usuario_registro.nombre || 'NA' : orden.usuario_registro || 'NA'}</TableCell>
-                      <TableCell>{orden.OrdenesUsuarios?.[0]?.Usuarios?.Nombre || 'NA'}</TableCell>
-                      <TableCell>{orden.OrdenesUsuarios?.[0]?.Usuarios?.Grupos?.nombre_grupo || 'NA'}</TableCell>
+                      <TableCell>{(typeof orden.usuario_registro === 'object' ? orden.usuario_registro.grupo : null) || orden.OrdenesUsuarios?.[0]?.Usuarios?.Grupos?.nombre_grupo || 'NA'}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>

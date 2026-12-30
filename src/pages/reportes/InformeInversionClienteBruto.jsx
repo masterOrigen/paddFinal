@@ -315,8 +315,8 @@ const InformeInversionClienteBruto = () => {
     'Fecha Fact.Age.': '',
     'Monto Neto Ft': '',
     'Tipo Ctto.': orden.Contratos?.NombreContrato || '',
-    'Usuario': orden.OrdenesUsuarios?.[0]?.Usuarios?.Nombre || orden.usuario_registro?.Nombre || '',
-    'Grupo': orden.OrdenesUsuarios?.[0]?.Usuarios?.Grupos?.nombre_grupo || orden.usuario_registro?.grupo || ''
+    'Usuario': orden.usuario_registro?.nombre || orden.OrdenesUsuarios?.[0]?.Usuarios?.Nombre || '',
+    'Grupo': orden.usuario_registro?.grupo || orden.OrdenesUsuarios?.[0]?.Usuarios?.Grupos?.nombre_grupo || ''
   }
   };
 
@@ -556,12 +556,12 @@ const InformeInversionClienteBruto = () => {
                         <TableCell>{'NA'}</TableCell>
                         <TableCell>{orden.Contratos?.NombreContrato || 'NA'}</TableCell>
                         <TableCell>
-                          {orden.OrdenesUsuarios?.[0]?.Usuarios?.nombre ||
-                            orden.usuario_registro?.nombre || 'NA'}
+                          {orden.usuario_registro?.nombre ||
+                            orden.OrdenesUsuarios?.[0]?.Usuarios?.nombre || 'NA'}
                         </TableCell>
                         <TableCell>
-                          {orden.OrdenesUsuarios?.[0]?.Usuarios?.Grupos?.nombre_grupo ||
-                            orden.usuario_registro?.grupo || 'NA'}
+                          {orden.usuario_registro?.grupo ||
+                            orden.OrdenesUsuarios?.[0]?.Usuarios?.Grupos?.nombre_grupo || 'NA'}
                         </TableCell>
                       </TableRow>
                     ))}

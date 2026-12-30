@@ -475,7 +475,9 @@ const handleCrearOrden = async () => {
           fecha_creacion2: new Date().toISOString(),
           usuario_registro: user2 ? {
             nombre: user2.Nombre,
-            email: user2.Email
+            email: user2.Email,
+            id_usuario: user2.id_usuario || null,
+            grupo: (Array.isArray(user2?.Grupos) ? user2.Grupos[0] : user2?.Grupos)?.nombre_grupo || ''
           } : null,
           // Solo incluir los campos que existen en la tabla
           id_soporte: grupo.soporte?.id_soporte,
