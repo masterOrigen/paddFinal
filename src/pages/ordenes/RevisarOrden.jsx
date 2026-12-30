@@ -254,12 +254,20 @@ const RevisarOrden = () => {
     // Obtener el usuario actual para registrar quién realiza la anulación
     const editor = getEditorFromLocalStorage();
     const usuarioActualizado = withEditor(selectedOrder?.usuario_registro, editor);
+    const usuarioCreadorVersion = editor
+      ? {
+          nombre: editor.nombre,
+          email: editor.email,
+          id_usuario: editor.id_usuario,
+          grupo: editor.grupo
+        }
+      : selectedOrder?.usuario_registro;
 
-    // 1) Actualizar la orden principal: estado anulada y quién la anuló
+    // 1) Marcar la versión seleccionada como anulada y reemplazada
     const { error: ordenError } = await supabase
       .from('OrdenesDePublicidad')
       .update({ 
-        estado: 'anulada',
+        estado: 'anulada y remplazada',
         usuario_registro: usuarioActualizado,
         ...(selectedOrder?.created_at ? {} : { created_at: new Date().toISOString(), fechaCreacion: new Date().toISOString() })
       })
@@ -267,7 +275,40 @@ const RevisarOrden = () => {
 
     if (ordenError) throw ordenError;
 
-    // 2) Marcar las alternativas asociadas como anuladas
+    // 2) Crear nueva versión con estado anulada
+    const { data: ultimaVersion, error: ultimaVersionError } = await supabase
+      .from('OrdenesDePublicidad')
+      .select('copia')
+      .eq('numero_correlativo', selectedOrder.numero_correlativo)
+      .not('copia', 'is', null)
+      .order('copia', { ascending: false })
+      .limit(1);
+
+    if (ultimaVersionError) throw ultimaVersionError;
+    const copiaMax = Math.max(Number(ultimaVersion?.[0]?.copia) || 0, Number(selectedOrder?.copia) || 0);
+    const nuevaCopia = copiaMax + 1;
+
+    const { data: nuevaOrden, error: nuevaOrdenError } = await supabase
+      .from('OrdenesDePublicidad')
+      .insert({
+        numero_correlativo: selectedOrder.numero_correlativo,
+        id_plan: selectedOrder.id_plan,
+        id_campania: selectedOrder.id_campania,
+        id_contrato: selectedOrder.id_contrato,
+        id_soporte: selectedOrder.id_soporte,
+        alternativas_plan_orden: selectedOrder.alternativas_plan_orden,
+        copia: nuevaCopia,
+        estado: 'anulada',
+        usuario_registro: usuarioCreadorVersion,
+        created_at: new Date().toISOString(),
+        fechaCreacion: new Date().toISOString(),
+        fecha_creacion2: new Date().toISOString()
+      })
+      .select();
+
+    if (nuevaOrdenError) throw nuevaOrdenError;
+
+    // 3) Marcar las alternativas asociadas como anuladas
     if (selectedOrder.alternativas_plan_orden && selectedOrder.alternativas_plan_orden.length > 0) {
         const { error: alternativesError } = await supabase
             .from('alternativa')
@@ -279,12 +320,10 @@ const RevisarOrden = () => {
         }
     }
 
-    // 3) Ajustar el estado local para reflejar los cambios inmediatamente
-    setSelectedOrder(prev => ({
-      ...prev,
-      estado: 'anulada',
-      usuario_registro: usuarioActualizado
-    }));
+    // 4) Ajustar el estado local mostrando la nueva versión anulada
+    if (nuevaOrden && nuevaOrden[0]) {
+      setSelectedOrder(nuevaOrden[0]);
+    }
 
     Swal.fire(
       'Anulada',
@@ -292,7 +331,7 @@ const RevisarOrden = () => {
       'success'
     );
 
-    // 3) Refrescar datos del servidor
+    // 5) Refrescar datos del servidor
     fetchOrders(selectedCampana.id_campania);
     if (selectedOrder) {
       fetchAlternatives(selectedOrder.alternativas_plan_orden);
