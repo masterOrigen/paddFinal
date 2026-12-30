@@ -412,8 +412,8 @@ const OrdenesNoEmitidas = () => {
         'Inversión Neta': 0,
         'Estado': orden.estado || '',
         'Usuario Crea': orden.usuario_registro?.nombre || '',
-        'Grupo Usuario': orden.usuario_registro?.grupo || '',
-        'Usuario Modifica': orden.usuario_registro?.modificado_por?.nombre || ''
+        'Usuario Modifica': orden.usuario_registro?.modificado_por?.nombre || '',
+        'Grupo Usuario': orden.usuario_registro?.grupo || ''
       }));
 
       const ws = XLSX.utils.json_to_sheet(dataToExport);
